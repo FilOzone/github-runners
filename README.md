@@ -1,8 +1,8 @@
 # FilOz GitHub Actions runners
 
-FilOz operates RunsOn Flex in AWS `us-west-2` (Oregon) for participating repositories in `filecoin-project` and `FilOzone`. This guide covers how to choose a runner, update a workflow, and verify the result.
+FilOz operates [RunsOn](https://runs-on.com/) Flex in AWS `us-west-2` (Oregon) for participating repositories in [`filecoin-project`](https://github.com/filecoin-project) and [`FilOzone`](https://github.com/FilOzone). This guide covers how to choose a runner, update a workflow, and verify the result.
 
-The RunsOn GitHub App receives queued GitHub Actions jobs. The RunsOn service on ECS Fargate processes those jobs and starts temporary EC2 runners. Each runner executes one job and its instance is terminated afterward. [RunsOn Flex architecture](https://runs-on.com/docs/flex-vs-fleet/)
+FilOz runs one RunsOn stack per GitHub org, both in the default RunsOn `production` environment. Each stack has its own private GitHub App ([filecoin-project](https://github.com/organizations/filecoin-project/settings/installations/185804521), [FilOzone](https://github.com/organizations/FilOzone/settings/installations/185777366)), which receives queued GitHub Actions jobs from the repositories it is installed on. The stack's RunsOn service on ECS Fargate processes those jobs and starts temporary EC2 runners. Each runner executes one job and its instance is terminated afterward. [RunsOn Flex architecture](https://runs-on.com/docs/flex-vs-fleet/#flex-architecture)
 
 ## Runner specifications
 
@@ -13,25 +13,15 @@ These configurations have been used in Filecoin CI. Start with the smallest prof
 | Small tests | x64 | 4 | 8 GiB | `c6a+c7a` | `ubuntu24-full-x64` |
 | Larger builds and tests | x64 | 8 | 16 GiB | `c6a+c7a` | `ubuntu24-full-x64` |
 | Parallel integration tests | x64 | 16 | 32 GiB | `c6a+c7a` | `ubuntu24-full-x64` |
-| Memory-intensive tests such as Lotus NI-PoRep | x64 | 16 | 64 GiB | `m6a+m7a` | `ubuntu24-full-x64` |
+| Memory-intensive tests such as [Lotus NI-PoRep](https://github.com/filecoin-project/lotus/blob/master/itests/niporep_manual_test.go) | x64 | 16 | 64 GiB | `m6a+m7a` | `ubuntu24-full-x64` |
 | Small ARM64 tests | ARM64 | 4 | 8 GiB | `c7g+c8g` | `ubuntu24-full-arm64` |
 | Larger ARM64 builds and tests | ARM64 | 8 | 16 GiB | `c7g+c8g` | `ubuntu24-full-arm64` |
 
-[builtin-actors example](https://github.com/filecoin-project/builtin-actors/pull/1836) · [Lotus profiles](https://github.com/filecoin-project/lotus/pull/14081)
+Instance families: [C6a](https://aws.amazon.com/ec2/instance-types/c6a/) · [C7a](https://aws.amazon.com/ec2/instance-types/c7a/) · [M6a](https://aws.amazon.com/ec2/instance-types/m6a/) · [M7a](https://aws.amazon.com/ec2/instance-types/m7a/) · [C7g](https://aws.amazon.com/ec2/instance-types/c7g/) · [C8g](https://aws.amazon.com/ec2/instance-types/c8g/). Images: [Runner images](#runner-images). Examples: [builtin-actors](https://github.com/filecoin-project/builtin-actors/pull/1836) · [Lotus profiles](https://github.com/filecoin-project/lotus/pull/14081)
 
-### Read an EC2 instance name
+### Read an EC2 instance type
 
-In `c7a.2xlarge`, `c` is the series, `7` is the generation, `a` is the processor option, and `2xlarge` is the size within that family. C5, C6, and C7 are successive generations of the compute-optimized C series. The size sets CPU and memory within a family. For example, `c7a.2xlarge` has 8 vCPU and 16 GiB RAM, while `m7a.2xlarge` has 8 vCPU and 32 GiB RAM. [AWS naming conventions](https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-type-names.html) · [C7a specifications](https://aws.amazon.com/ec2/instance-types/c7a/) · [M7a specifications](https://aws.amazon.com/ec2/instance-types/m7a/)
-
-| Part of name | Meaning | Examples |
-| --- | --- | --- |
-| `c` series | Compute-optimized | `c5`, `c6a`, `c7i`, `c8g` |
-| `m` series | General-purpose, with more RAM per vCPU than the C families in the table above | `m6a`, `m7a` |
-| `g` series | GPU-equipped instances used for graphics and accelerated compute | `g4dn`, `g5`, `g6`, `g6e` |
-| `a` option | AMD x64 processor | `c6a`, `c7a` |
-| `i` option | Intel x64 processor | `c6i`, `c7i` |
-| `g` option | AWS Graviton ARM64 processor | `c7g`, `c8g` |
-| `d` / `n` options | Local instance storage / network and EBS optimization | `c8gd`, `c7gn` |
+This guide uses [AWS's terms](https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-type-names.html): an instance type such as `c7a.2xlarge` is an instance family (`c7a`: series `c`, generation `7`, options `a`) plus an instance size (`2xlarge`).
 
 Match the instance architecture to the image and any native binaries the job uses. For example, select `ubuntu24-full-arm64` with `c7g` or `c8g`.
 
@@ -81,7 +71,7 @@ For repository-specific dependencies, a job can request an approved custom AMI w
 
 ## Use a runner in a workflow
 
-For a repository with the FilOz RunsOn app installed, set `runs-on:` on the job that should use the EC2 runner. For example, this matrix requests a 4 vCPU x64 instance with 8 GiB of RAM and a 64 GiB root disk per job.
+A repository can use RunsOn once an org owner adds it to the org's RunsOn app: [filecoin-project](https://github.com/organizations/filecoin-project/settings/installations/185804521) · [FilOzone](https://github.com/organizations/FilOzone/settings/installations/185777366). Then set `runs-on:` on the job that should use the EC2 runner. For example, this matrix requests a 4 vCPU x64 instance with 8 GiB of RAM and a 64 GiB root disk per job.
 
 ```yaml
 jobs:
@@ -99,16 +89,18 @@ Use a distinct job identifier such as `test` in each job definition. In a matrix
 | Label | What it controls |
 | --- | --- |
 | `runs-on=…` | The unique label used to match the runner to the job. |
-| `env=production` | The RunsOn environment that handles the job. |
+| `env=production` | The RunsOn environment (stack, GitHub App, IAM role, and network) that handles the job. |
 | `cpu=4` | Requested vCPU count. |
 | `ram=8` | Requested memory in GiB. |
-| `family=c6a+c7a` | Eligible EC2 instance families. Use a full instance type such as `c7a.xlarge` to request a specific model. |
+| `family=c6a+c7a` | Eligible EC2 instance families. A series-and-generation prefix such as `c7` matches every family that starts with it, including ARM64 families such as `c7g`. Use a full instance type such as `c7a.xlarge` to request a specific type. |
 | `image=ubuntu24-full-x64` | Runner image and architecture. |
 | `ami=ami-…` | An approved AMI ID to boot directly. |
 | `volume=64gb:gp3` | Size and type of the root EBS volume. |
-| `spot=false` | Requests On-Demand instead of Spot capacity. |
+| `spot=false` | Requests On-Demand instead of Spot capacity. The default, `spot=true`, tries Spot first and falls back to On-Demand when Spot has no capacity. |
 
-Family names joined with `+` provide more capacity options. With family names, their order does not set launch priority. [RunsOn label reference](https://runs-on.com/docs/runners/labels/)
+RunsOn launches an instance type from the listed families with exactly the requested `cpu` and `ram`. A range such as `cpu=4+8` allows larger sizes too. Requesting families and sizes this way, instead of one instance type, gives Spot more capacity pools to draw from. Family names joined with `+` add more options, and their order does not set launch priority. For Spot, AWS chooses among the matches with its allocation strategy; for On-Demand, RunsOn chooses the lowest price. [RunsOn label reference](https://runs-on.com/docs/runners/labels/)
+
+AWS can reclaim Spot capacity while a job runs. By default (`retry=when-interrupted`), RunsOn then reruns the failed job, up to three attempts in total, and launches On-Demand capacity for the rerun. [RunsOn `retry` label](https://runs-on.com/docs/runners/labels/#retry) Set `spot=false` for jobs that can't tolerate an interruption, such as releases, deployments, and long jobs that can't resume. [RunsOn Spot pricing](https://runs-on.com/docs/costs/spot-pricing/)
 
 Some repositories generate the workflow's runner settings. For example, Lotus defines them in `cmd/ci/main.go` and passes them to the workflow through its test matrix. Update the profile there when tuning a Lotus job. [Lotus runner configuration](https://github.com/filecoin-project/lotus/pull/14081/files)
 
@@ -116,4 +108,14 @@ Some repositories generate the workflow's runner settings. For example, Lotus de
 
 1. Run the affected workflow on a PR. In Actions, open the job and check **Set up job** for the runner details, including the EC2 instance type when available.
 2. Check the RunsOn summary at the end of the job for CPU usage, peak memory, peak filesystem usage, and estimated cost when reported. Compare with a run of the same test suite and record the job links in the PR.
-3. If the job stays queued, ask a repository maintainer to confirm that the RunsOn app covers the repository and that the workflow targets the expected environment. If those match, share the run link with the FilOz CI maintainers so they can check launch errors, AWS quotas, and instance availability. [RunsOn troubleshooting](https://runs-on.com/docs/maintenance/troubleshooting/)
+3. If the job stays queued, ask a repository maintainer to confirm that the RunsOn app is installed on the repository. If it is, share the run link with the FilOz CI maintainers so they can check launch errors, AWS quotas, and instance availability. [RunsOn troubleshooting](https://runs-on.com/docs/maintenance/troubleshooting/)
+
+## FAQ
+
+### Why don't we run runners in more AWS regions?
+
+EC2 instance quotas apply per region, so more regions would add capacity. RunsOn does not spread jobs across regions on its own, though. Each region needs its own RunsOn stack and GitHub App, and each workflow picks a region with the `region` label. Every stack adds cost and infrastructure to maintain, so FilOz keeps both of its stacks in `us-west-2`. [RunsOn environments](https://runs-on.com/docs/control-plane/environments/) · [EC2 instance quotas](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-quotas.html)
+
+### Can a job run on either x64 or ARM64, whichever is available?
+
+No. The `image` label sets the architecture, and a job uses one image. `family` can join several instance families with `+`, but they all need to match the image's architecture. A job that works on both architectures has to pick one per run. Choosing whichever architecture has capacity would need RunsOn's launcher to pick the image at launch time. FilOz has not requested this from RunsOn and will if queueing for one architecture becomes a problem.
