@@ -110,6 +110,26 @@ Some repositories generate the workflow's runner settings. For example, Lotus de
 2. Check the RunsOn summary at the end of the job for CPU usage, peak memory, peak filesystem usage, and estimated cost when reported. Compare with a run of the same test suite and record the job links in the PR.
 3. If the job stays queued, ask a repository maintainer to confirm that the RunsOn app is installed on the repository. If it is, share the run link with the FilOz CI maintainers so they can check launch errors, AWS quotas, and instance availability. [RunsOn troubleshooting](https://runs-on.com/docs/maintenance/troubleshooting/)
 
+## Security
+
+These settings apply to both FilOz stacks. [RunsOn security model](https://runs-on.com/docs/control-plane/security/)
+
+How jobs are kept apart:
+
+- Each job runs on an EC2 instance that no other job has used, and the instance is terminated when the job ends. The runner registers with GitHub using a just-in-time configuration that is valid for one job.
+- Runners accept no inbound traffic and allow only IMDSv2. Their IAM role cannot read Secrets Manager or touch the stack's EBS volumes and snapshots.
+- Runners boot only from allowed AMIs: RunsOn's published images and FilOz's own images. An `ami=` label that names any other image fails to launch.
+
+What repositories on the same stack share:
+
+- All repositories on an org's stack share its runner IAM role and S3 cache bucket. Cache isolation is on, so the GitHub Actions cache (`actions/cache`, the `setup-*` actions, and Docker's `type=gha` backend) is scoped to each repository and branch.
+- Tools such as `sccache` keep compiler caches in S3 because runners are discarded after each job. They write to S3 directly with the runner role, outside cache isolation, so their caches are shared across every repository on the stack and any job on the stack can read and overwrite them. [RunsOn: several repositories on one stack](https://runs-on.com/docs/control-plane/security/#several-repositories-on-one-stack)
+
+What this means for workflows:
+
+- Use `actions/cache` or the `setup-*` actions for caching. Don't use direct-S3 caches for anything a release or deployment consumes.
+- In public repositories, an approved fork pull request runs in FilOz's AWS account with the stack's runner role and shared caches, so review its changes, including workflow files and build scripts, before approving the run. [Approving workflow runs from forks](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)
+
 ## FAQ
 
 ### Why don't we run runners in more AWS regions?
