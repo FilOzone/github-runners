@@ -51,7 +51,7 @@ These x64 instance types each have one NVIDIA GPU. The GPU memory column uses th
 
 [AWS accelerated instance specifications](https://docs.aws.amazon.com/ec2/latest/instancetypes/ac.html) · [NVIDIA CUDA compute capabilities](https://developer.nvidia.com/cuda/gpus)
 
-Select a GPU instance and a compatible image for tests that execute kernels on the GPU. The Rust proofs GPU test uses `ubuntu24-gpu-x64` and a 64 GiB gp3 root disk. It requests On-Demand capacity with `spot=false` and uses `family=g6e.xlarge+g6.xlarge+g5.xlarge+g4dn.xlarge`. Match the test's CUDA targets and memory needs before reusing the same candidate list. [Rust proofs migration](https://github.com/filecoin-project/rust-fil-proofs/pull/1833)
+Select a GPU instance and a compatible image for tests that execute kernels on the GPU. The Rust proofs GPU test uses `ubuntu24-gpu-x64`, a 64 GiB gp3 root disk, and `family=g6e.xlarge+g6.xlarge+g5.xlarge+g4dn.xlarge`. It uses the RunsOn default of trying Spot first and falling back to On-Demand if Spot capacity is unavailable. Match the test's CUDA targets and memory needs before reusing the same candidate list. [Rust proofs GPU workflow](https://github.com/filecoin-project/rust-fil-proofs/blob/master/.github/workflows/ci.yml#L138)
 
 ## Runner images
 
@@ -109,6 +109,12 @@ Some repositories generate the workflow's runner settings. For example, Lotus de
 1. Run the affected workflow on a PR. In Actions, open the job and check **Set up job** for the runner details, including the EC2 instance type when available.
 2. Check the RunsOn summary at the end of the job for CPU usage, peak memory, peak filesystem usage, and estimated cost when reported. Compare with a run of the same test suite and record the job links in the PR.
 3. If the job stays queued, ask a repository maintainer to confirm that the RunsOn app is installed on the repository. If it is, share the run link with the FilOz CI maintainers so they can check launch errors, AWS quotas, and instance availability. [RunsOn troubleshooting](https://runs-on.com/docs/maintenance/troubleshooting/)
+
+### Benchmark Intel and AMD runners
+
+In early Lotus CI tests, the Intel instances tested took longer and cost more per completed job despite a lower hourly rate. Use the AMD profiles above as a starting point, and benchmark each build or test job you plan to move. The results can vary by repository, job, and instance type.
+
+Run the same job several times on each candidate using the same commit, runner image, disk settings, and comparable cache conditions. Pin one exact instance type per candidate with `family=`. For example, `family=c7a.xlarge` and `family=c7i.xlarge` both give a small x64 job 4 vCPUs and 8 GiB of RAM. Use the same capacity type for both. Set `spot=false` for both if you want to measure runtime without Spot interruptions. Record job runtime and estimated cost per completed job. If the job normally uses Spot, also track queue time and retries in regular CI. [AWS compute-optimized instance specifications](https://docs.aws.amazon.com/ec2/latest/instancetypes/co.html)
 
 ## Security
 
