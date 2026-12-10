@@ -122,7 +122,7 @@ How jobs are kept apart:
 
 What repositories on the same stack share:
 
-- All repositories on an org's stack share its runner IAM role and S3 cache bucket. Cache isolation is on, so the GitHub Actions cache (`actions/cache`, the `setup-*` actions, and Docker's `type=gha` backend) is scoped to each repository and branch.
+- All repositories on an org's stack share its runner IAM role and S3 cache bucket. RunsOn cache isolation scopes access for `actions/cache`, the `setup-*` actions, and Docker's `type=gha` backend to the job's repository. Jobs can restore caches from their own ref and the repository's default branch. Runs triggered by `pull_request` can also restore caches from the PR's base branch. Any entries those runs save are scoped to the PR's merge ref (`refs/pull/.../merge`). [RunsOn cache access rules](https://runs-on.com/docs/performance/caching/how-it-works/#scope-and-isolation) · [GitHub cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)
 - Tools such as `sccache` keep compiler caches in S3 because runners are discarded after each job. They write to S3 directly with the runner role, outside cache isolation, so their caches are shared across every repository on the stack and any job on the stack can read and overwrite them. [RunsOn: several repositories on one stack](https://runs-on.com/docs/control-plane/security/#several-repositories-on-one-stack)
 
 What this means for workflows:
@@ -134,7 +134,7 @@ What this means for workflows:
 
 ### Why don't we run runners in more AWS regions?
 
-EC2 instance quotas apply per region, so more regions would add capacity. RunsOn does not spread jobs across regions on its own, though. Each region needs its own RunsOn stack and GitHub App, and each workflow picks a region with the `region` label. Every stack adds cost and infrastructure to maintain, so FilOz keeps both of its stacks in `us-west-2`. [RunsOn environments](https://runs-on.com/docs/control-plane/environments/) · [EC2 instance quotas](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-quotas.html)
+EC2 instance quotas apply per region, so adding a region could increase capacity. A multi-region RunsOn Flex setup uses a separate environment, stack, and GitHub App in each region. Each job targets a stack by setting both `env` and `region` in its `runs-on` label. Every stack adds cost and infrastructure to maintain, so FilOz keeps both of its stacks in `us-west-2`. [RunsOn environments](https://runs-on.com/docs/control-plane/environments/#when-to-use-multiple-environments) · [EC2 instance quotas](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-quotas.html)
 
 ### Can a job run on either x64 or ARM64, whichever is available?
 
